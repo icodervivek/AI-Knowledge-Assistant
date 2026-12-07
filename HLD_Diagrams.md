@@ -1,7 +1,18 @@
 # AI Knowledge Assistant — High Level Design Diagrams
 
-> All diagrams use [Mermaid](https://mermaid.js.org/) syntax.  
+> All diagrams use [Mermaid](https://mermaid.js.org/) syntax.
 > Render in GitHub, VS Code (Markdown Preview Mermaid Support), or [mermaid.live](https://mermaid.live).
+> Rendered PNGs live in [`diagrams/`](diagrams).
+
+| # | Diagram | # | Diagram |
+|---|---|---|---|
+| 1 | [Overall System Architecture](#1-overall-system-architecture) | 8 | [Re-index Flow](#8-re-index-flow) |
+| 2 | [Document Ingestion Flow](#2-document-ingestion-flow) | 9 | [Evaluation Pipeline](#9-evaluation-pipeline) |
+| 3 | [Streaming RAG Query & Answer Flow](#3-streaming-rag-query--answer-flow) | 10 | [Data & Storage Layer](#10-data--storage-layer) |
+| 4 | [Hybrid Retrieval Pipeline](#4-hybrid-retrieval-pipeline-4-stages) | 11 | [Document Preview & Source Highlighting](#11-document-preview--source-highlighting) |
+| 5 | [Frontend Component Architecture](#5-frontend-component-architecture) | 12 | [Chat History](#12-chat-history) |
+| 6 | [Export Flow](#6-export-flow) | 13 | [Voice Input](#13-voice-input) |
+| 7 | [Security Architecture](#7-security-architecture) | 14 | [MCP Integration & Access Tokens](#14-mcp-integration--access-tokens) |
 
 ---
 
@@ -9,66 +20,58 @@
 
 ```mermaid
 graph TD
-    subgraph Browser["🖥️ Browser (User)"]
-        UI["Next.js Frontend\nport 3000"]
+    subgraph Clients["Clients"]
+        UI["Next.js 16 App<br/>port 3000<br/>Landing · Sign-in · Workspace"]
+        TOOLS["AI tools<br/>Claude Desktop · Claude Code · Cursor"]
+        MCP["mcp_server.py<br/>(stdio, local)"]
     end
 
-    subgraph Backend["⚙️ FastAPI Backend (port 8000)"]
-        API["API Gateway\napi/main.py\n─────────────\nPOST /upload\nPOST /ask\nPOST /search\nPOST /reindex\nGET  /eval\nPOST /export/docx\nPOST /export/excel"]
-        AUTH["API Key\nMiddleware\n(X-API-Key header)"]
-        INGEST["Document Ingestion\ncore/ingest.py"]
-        RETRIEVER["Hybrid Retriever\ncore/retriever.py"]
-        RAG["RAG Orchestrator\ncore/rag.py"]
-        PROMPT["Prompt Builder\ncore/prompt_builder.py"]
-        GEN["LLM Generator\ncore/generator.py\n─────────────\nGroq Cloud\nllama-3.3-70b-versatile"]
-        REDACT["PII Redactor\ncore/redactor.py"]
-        EVAL["Evaluator\ncore/evaluator.py"]
-        EXPORT_D["DOCX Exporter\ncore/export_docx.py"]
-        EXPORT_E["Excel Exporter\ncore/export_excel.py"]
+    CLERK["Clerk<br/>Sign-in &amp; session JWTs"]
+
+    subgraph Backend["FastAPI Backend (port 8000)"]
+        AUTH["require_auth<br/>Clerk JWT · access token · admin key"]
+        API["API<br/>ask · ask/stream · search · transcribe<br/>documents · chats · tokens · export · eval"]
+        RAG["RAG pipeline<br/>core/rag.py (event stream)"]
+        RET["Hybrid retriever<br/>core/retriever.py"]
+        DOCS["Documents &amp; ownership<br/>core/documents.py · ingest.py"]
+        LOC["Passage locator<br/>core/locate.py"]
+        CHATS["Chat history<br/>core/chats.py"]
+        TOK["Access tokens<br/>core/tokens.py"]
+        RED["PII redactor"]
+        EXP["DOCX / Excel export"]
+        EVAL["Evaluator"]
     end
 
-    subgraph Storage["🗄️ Persistent Storage"]
-        CHROMA["ChromaDB\nvector_db/\n(Bi-encoder vectors)"]
-        CHUNKS["chunks.json\ndata/processed/\n(BM25 corpus)"]
-        LOGS["chat_logs.json\nlogs/\n(Audit log)"]
-        RAW["Raw Files\ndata/raw/ + data/uploads/"]
-        EXPORTS["Exported Files\nexports/"]
+    subgraph Storage["Persistent Storage"]
+        CHROMA["ChromaDB<br/>vectors + owner tag"]
+        CHUNKS["chunks.json<br/>BM25 corpus + owner tag"]
+        FILES["data/raw (shared)<br/>data/uploads/users/{id}"]
+        CHATDB["data/chats/{id}"]
+        TOKDB["data/tokens.json<br/>(SHA-256 hashes)"]
+        LOGS["logs/chat_logs.json"]
     end
 
-    subgraph External["☁️ External Services"]
-        GROQ["Groq Cloud API\nllama-3.3-70b-versatile"]
-        EMBED["all-MiniLM-L6-v2\n(sentence-transformers)"]
-        RERANK["ms-marco-MiniLM-L-6-v2\n(cross-encoder)"]
+    subgraph External["Models &amp; Services"]
+        GROQ["Groq Cloud<br/>gpt-oss-120b · whisper-large-v3-turbo"]
+        EMBED["all-MiniLM-L6-v2"]
+        RERANK["ms-marco-MiniLM-L-6-v2"]
     end
 
-    UI -- "REST + X-API-Key" --> AUTH
+    UI -- "sign in" --> CLERK
+    UI -- "Bearer Clerk JWT" --> AUTH
+    TOOLS --> MCP
+    MCP -- "Bearer aka_pat_…" --> AUTH
     AUTH --> API
-    API --> INGEST
-    API --> RAG
-    API --> EVAL
-    API --> EXPORT_D
-    API --> EXPORT_E
-
-    INGEST --> RAW
-    INGEST --> CHUNKS
-    INGEST --> CHROMA
-
-    RAG --> RETRIEVER
-    RAG --> PROMPT
-    RAG --> GEN
-    RAG --> REDACT
+    API --> RAG & DOCS & LOC & CHATS & TOK & EXP & EVAL
+    RAG --> RET & RED & GROQ
     RAG --> LOGS
-
-    RETRIEVER --> CHROMA
-    RETRIEVER --> CHUNKS
-    RETRIEVER --> EMBED
-    RETRIEVER --> RERANK
-
-    GEN --> GROQ
+    RET --> CHROMA & CHUNKS & EMBED & RERANK
+    DOCS --> FILES & CHROMA & CHUNKS
+    LOC --> FILES
+    CHATS --> CHATDB
+    TOK --> TOKDB
+    API -- "transcribe" --> GROQ
     EVAL --> LOGS
-
-    EXPORT_D --> EXPORTS
-    EXPORT_E --> EXPORTS
 ```
 
 ---
@@ -78,107 +81,75 @@ graph TD
 ```mermaid
 sequenceDiagram
     actor User
-    participant FE as Next.js Frontend
+    participant FE as Next.js (Sidebar)
     participant API as FastAPI /upload
-    participant AUTH as API Key Guard
-    participant EXT as extractor.py
-    participant CLN as cleaner.py
-    participant CHK as chunker.py
-    participant IDX as indexer.py
-    participant VEC as ChromaDB
+    participant ING as ingest.py
+    participant EXT as extractor + cleaner + chunker
     participant FS as chunks.json
+    participant VEC as ChromaDB
 
-    User->>FE: Select file & click Upload
-    FE->>API: POST /upload (multipart/form-data, X-API-Key)
-    API->>AUTH: Verify X-API-Key header
-    AUTH-->>API: ✅ Authorized
-
-    API->>API: Validate file extension (.pdf/.docx/.txt/.csv/.json/.md)
-    API->>API: Validate file size (≤ 5 MB)
-    API->>API: Save raw file → data/uploads/
-
-    API->>EXT: extract_text(file)
-    EXT-->>API: raw_text (plain string)
-
-    API->>CLN: clean_text(raw_text)
-    CLN-->>API: cleaned_text
-
-    API->>CHK: chunk_text(cleaned_text)
-    CHK-->>API: chunks[] (fixed-size text windows)
-
-    API->>API: Attach metadata (filename, size, timestamp, chunk_id)
-
-    par Index to Vector Store
-        API->>IDX: index_chunks(processed_chunks)
-        IDX->>VEC: embed + upsert each chunk
-        VEC-->>IDX: ✅ stored
-    and Append to BM25 corpus
-        API->>FS: append chunks to chunks.json
-        FS-->>API: ✅ saved
+    User->>FE: Drop files on the upload box
+    loop each file
+        FE->>API: POST /upload (multipart) + Bearer Clerk JWT
+        API->>API: Verify JWT → user id (uploads need a signed-in user)
+        API->>ING: process_document(file, owner=user id)
+        ING->>ING: Validate extension, file name and size (≤ 5 MB)
+        ING->>ING: Save to data/uploads/users/{id}/
+        ING->>EXT: extract → clean → chunk (500 chars, 100 overlap)
+        EXT-->>ING: chunks[]
+        ING->>ING: chunk_id = {owner}/{file}_{n}, owner tag, metadata
+        ING->>FS: Remove this owner's old chunks for the file, append new
+        ING->>VEC: Delete old vectors (source + owner), embed + add new
+        API-->>FE: { metadata, total_chunks }
+        FE->>API: GET /documents (refresh list)
+        FE-->>User: File listed with chunk count
     end
-
-    API-->>FE: { message, metadata, total_chunks, vector_indexed: true }
-    FE-->>User: Toast ✅ "File uploaded successfully"
 ```
 
 ---
 
-## 3. RAG Query & Answer Flow
+## 3. Streaming RAG Query & Answer Flow
 
 ```mermaid
 sequenceDiagram
     actor User
-    participant FE as Next.js Frontend
-    participant API as FastAPI /ask
-    participant RAG as rag.py
+    participant FE as Next.js (ChatApp)
+    participant API as POST /ask/stream
+    participant RAG as rag.answer_events()
     participant RET as retriever.py
-    participant PB as prompt_builder.py
-    participant GEN as generator.py
-    participant GROQ as Groq Cloud (LLM)
+    participant LLM as Groq gpt-oss-120b
     participant RED as redactor.py
     participant LOG as chat_logs.json
 
-    User->>FE: Type question & press Enter
-    FE->>API: POST /ask { question } + X-API-Key
+    User->>FE: Ask (typed or voice)
+    FE->>API: { question, history: last 3 turns } + Bearer token
+    API->>RAG: owners = [shared, user id]
 
-    API->>RAG: ask_question(query)
-
-    RAG->>RAG: Normalize query (lowercase, strip punctuation)
-    RAG->>RAG: Check if greeting / identity phrase → fast-path reply
-
-    RAG->>RET: search_documents(query)
-    Note over RET: Hybrid 4-Stage Retrieval (see Diagram 4)
-    RET-->>RAG: top-5 ranked chunks
-
-    alt No chunks found
-        RAG-->>API: "Could not find relevant information"
-        API-->>FE: answer with empty citations
-    else Chunks found
-        RAG->>PB: build_prompt(query, chunks)
-        PB-->>RAG: grounded prompt
-
-        RAG->>GEN: generate_answer(prompt)
-        GEN->>GROQ: chat/completions API call
-        GROQ-->>GEN: answer text
-        GEN-->>RAG: answer
-
-        RAG->>PB: build_verification_prompt(query, answer, chunks)
-        PB-->>RAG: verification prompt
-
-        RAG->>GEN: generate_answer(verification_prompt)
-        GEN->>GROQ: second pass (faithfulness check)
-        GROQ-->>GEN: verified answer
-        GEN-->>RAG: verified answer
-
-        RAG->>RED: redact(answer)
-        RED-->>RAG: PII-scrubbed answer
-
-        RAG->>LOG: Append log entry (question, answer, citations, latency, timestamp)
-
-        RAG-->>API: { answer, citations, retrieved_chunks, latency_ms }
-        API-->>FE: JSON response
-        FE-->>User: Stream answer char-by-char + show citations
+    opt history present
+        RAG-->>FE: status: rewriting
+        RAG->>LLM: Rewrite follow-up as a standalone question
+        LLM-->>RAG: standalone question
     end
+
+    RAG-->>FE: status: searching
+    RAG->>RET: search_documents(question, owners)
+    RET-->>RAG: top-5 passages
+    RAG-->>FE: sources { citations, passages[{source, text}], standalone_question }
+
+    RAG-->>FE: status: drafting
+    RAG->>LLM: Grounded prompt → draft answer
+    RAG-->>FE: status: verifying
+    RAG->>LLM: Verification prompt (stream=True)
+    loop each streamed piece
+        LLM-->>RAG: text
+        RAG->>RED: redact text up to a safe boundary
+        RAG-->>FE: token { text }
+    end
+    RAG->>RED: redact full answer
+    RAG->>LOG: user, question, rewritten question, answer, sources, latency
+    RAG-->>FE: done { answer, citations, passages, latency_ms }
+    FE->>FE: Save chat (PUT /chats/{id})
+    FE-->>User: Verified answer with clickable sources
 ```
 
 ---
@@ -187,48 +158,29 @@ sequenceDiagram
 
 ```mermaid
 graph TD
-    Q["🔍 User Query"]
+    Q["Standalone question<br/>+ caller's owners [shared, user id]"]
 
     Q --> S1A & S1B
 
-    subgraph Stage1A["Stage 1A — Bi-Encoder Vector Search"]
-        direction TB
-        EMB["Embed query\nall-MiniLM-L6-v2"]
-        VQUERY["ChromaDB cosine search\ntop-20 candidates"]
-        VFILTER["Distance filter\n(threshold ≤ 1.35)"]
-        EMB --> VQUERY --> VFILTER
+    subgraph S1A["Stage 1A — Vector search"]
+        EMB["Embed query<br/>all-MiniLM-L6-v2"] --> VQ["ChromaDB query, top-20<br/>where owner in owners"] --> VF["Distance ≤ 1.35"]
     end
 
-    subgraph Stage1B["Stage 1B — BM25 Keyword Search"]
-        direction TB
-        LOAD["Load chunks.json\n(BM25 corpus)"]
-        TOKENIZE["Tokenize corpus + query"]
-        BM25["BM25Okapi scoring\ntop-20 candidates"]
-        LOAD --> TOKENIZE --> BM25
+    subgraph S1B["Stage 1B — BM25 keyword search"]
+        LOAD["Load chunks.json<br/>keep owner in owners"] --> BM["BM25Okapi, top-20"]
     end
 
-    subgraph Stage1C["Stage 1C — RRF Fusion"]
-        direction TB
-        RRF["Reciprocal Rank Fusion\nScore = Σ 1/(k + rank)\nk = 60"]
-        MERGE["Deduplicate & sort\nby combined RRF score"]
-        RRF --> MERGE
+    subgraph S1C["Stage 1C — RRF fusion"]
+        RRF["score = Σ 1 / (60 + rank)<br/>deduplicate, sort"]
     end
 
-    subgraph Stage2["Stage 2 — Cross-Encoder Reranking"]
-        direction TB
-        PAIRS["Form (query, chunk) pairs"]
-        CE["Cross-Encoder score\nms-marco-MiniLM-L-6-v2"]
-        SORT["Sort by rerank score\nDescending"]
-        TOP5["Top-5 chunks ✅"]
-        PAIRS --> CE --> SORT --> TOP5
+    subgraph S2["Stage 2 — Cross-encoder rerank"]
+        CE["ms-marco-MiniLM-L-6-v2<br/>score (query, chunk) pairs"] --> TOP["Top-5 passages"]
     end
 
-    VFILTER -- "vector_results[]" --> Stage1C
-    BM25 -- "bm25_results[]" --> Stage1C
-    Stage1A --> Stage1C
-    Stage1B --> Stage1C
-    MERGE -- "≤20 candidates" --> Stage2
-    Stage2 --> TOP5
+    VF --> RRF
+    BM --> RRF
+    RRF -- "≤ 20 candidates" --> CE
 ```
 
 ---
@@ -237,38 +189,43 @@ graph TD
 
 ```mermaid
 graph TD
-    subgraph NextJS["Next.js App (client/app/)"]
-        PAGE["page.tsx\n─────────────────────\nState: question, messages,\nfile, loading flags\n\nHandlers: uploadFile, askQuestion,\nexportDocx, exportExcel, reindex"]
-
-        subgraph Layout["layout.tsx (Root Layout)"]
-            TOAST["ToastContainer\n(react-toastify)"]
-        end
-
-        subgraph Left["Left Panel"]
-            SIDEBAR["Sidebar.tsx\n─────────────\n• File picker\n• Upload button\n• Re-index button\n• Export DOCX\n• Export Excel"]
-        end
-
-        subgraph Main["Main Panel"]
-            HEADER["ChatHeader.tsx\n─────────────\nApp title\nLoading indicator"]
-            MSGLIST["MessageList.tsx\n─────────────\nScrollable message history\nRenders each Q&A pair"]
-            MSGI["MarkdownContent.tsx\n─────────────\nRendered markdown\n+ syntax highlight"]
-            INPUT["ChatInput.tsx\n─────────────\nTextarea\nSend button"]
-        end
-
-        ICONS["icons.tsx\n(SVG icon components)"]
-        PALETTE["palette.ts\n(Design tokens / colors)"]
-        TYPES["types.ts\n(Message interface)"]
+    subgraph App["client/app"]
+        LAYOUT["layout.tsx<br/>ClerkProvider · fonts"]
+        PROXY["proxy.ts<br/>clerkMiddleware"]
+        LANDING["page.tsx<br/>Landing page (public)"]
+        AUTHP["sign-in / sign-up<br/>AuthShell + Clerk forms"]
+        CHATPAGE["chat/layout.tsx (auth guard)<br/>chat/page.tsx (client-only)"]
     end
 
-    PAGE --> SIDEBAR
-    PAGE --> HEADER
-    PAGE --> MSGLIST
-    PAGE --> INPUT
-    MSGLIST --> MSGI
-    PAGE -.-> TOAST
-    PAGE -.-> ICONS
-    PAGE -.-> PALETTE
-    PAGE -.-> TYPES
+    subgraph Workspace["components/ChatApp.tsx — state &amp; handlers"]
+        SIDEBAR["Sidebar"]
+        HEADER["ChatHeader<br/>title · server status · new chat"]
+        MSGS["MessageList<br/>steps · streamed markdown · sources"]
+        INPUT["ChatInput<br/>text · mic · stop"]
+        VIEWER["DocumentViewer<br/>preview + highlighted passages"]
+    end
+
+    subgraph SidebarParts["Sidebar"]
+        UPLOAD["Upload drop zone"]
+        CHATLIST["ChatList<br/>recent 5 + All chats modal"]
+        DOCLIST["DocumentList<br/>recent 5 + All documents modal"]
+        ACCOUNT["Account row<br/>UserButton · Connect AI tools"]
+        CONNECT["ConnectToolsModal<br/>tokens + MCP config"]
+    end
+
+    subgraph Lib["lib/"]
+        API["api.ts<br/>Axios + fetch stream (NDJSON)<br/>Clerk token per request"]
+        HL["highlight.ts<br/>passage matching"]
+        VOICE["useVoiceRecorder<br/>MediaRecorder + level meter"]
+    end
+
+    LAYOUT --> LANDING & AUTHP & CHATPAGE
+    CHATPAGE --> Workspace
+    SIDEBAR --> UPLOAD & CHATLIST & DOCLIST & ACCOUNT
+    ACCOUNT --> CONNECT
+    INPUT --> VOICE
+    VIEWER --> HL
+    Workspace -.-> API
 ```
 
 ---
@@ -278,32 +235,17 @@ graph TD
 ```mermaid
 sequenceDiagram
     actor User
-    participant FE as Next.js Frontend
+    participant FE as Next.js (Sidebar)
     participant API as FastAPI
     participant EXP as export_docx.py / export_excel.py
-    participant FS as exports/ directory
 
-    User->>FE: Click "Export DOCX" or "Export Excel"
-    FE->>FE: Check messages[] is not empty
-
-    alt Export DOCX
-        FE->>API: POST /export/docx { messages[] } + X-API-Key
-        API->>EXP: export_to_docx(messages)
-        EXP->>EXP: Build .docx (python-docx)\nTitle + Q&A pairs + citations
-        EXP->>FS: Save response.docx
-        EXP-->>API: file path
-        API-->>FE: FileResponse (.docx blob)
-    else Export Excel
-        FE->>API: POST /export/excel { messages[] } + X-API-Key
-        API->>EXP: export_to_excel(messages)
-        EXP->>EXP: Build .xlsx (openpyxl)\nColumns: Question | Answer | Citations
-        EXP->>FS: Save response.xlsx
-        EXP-->>API: file path
-        API-->>FE: FileResponse (.xlsx blob)
-    end
-
-    FE->>FE: triggerDownload(blob, filename)
-    FE-->>User: Browser download prompt
+    User->>FE: Click "Word" or "Excel"
+    FE->>FE: Take finished messages (question, answer, citations)
+    FE->>API: POST /export/docx or /export/excel + Bearer token
+    API->>EXP: Build document
+    EXP-->>API: file path
+    API-->>FE: FileResponse (blob)
+    FE-->>User: Downloads conversation.docx / conversation.xlsx
 ```
 
 ---
@@ -312,39 +254,28 @@ sequenceDiagram
 
 ```mermaid
 graph TD
-    REQ["Incoming HTTP Request"]
+    REQ["Incoming request"] --> BEARER{"Authorization: Bearer?"}
 
-    REQ --> KEYCHECK{"X-API-Key\nheader present?"}
+    BEARER -- "aka_pat_…" --> PAT{"SHA-256 hash in tokens.json?"}
+    PAT -- "no" --> R401A["401 Invalid or revoked token"]
+    PAT -- "yes" --> IDT["identity: user id, via token"]
 
-    KEYCHECK -- "Missing" --> R401A["401 Unauthorized"]
-    KEYCHECK -- "Present" --> KEYVAL{"Key matches\nAPI_KEY env var?"}
-    KEYVAL -- "No match" --> R401B["401 Invalid API key"]
-    KEYVAL -- "Match ✅" --> HANDLER["Route Handler\n(upload / ask / search / etc.)"]
+    BEARER -- "other" --> JWT{"Clerk JWT valid?<br/>RS256 via JWKS · exp · azp"}
+    JWT -- "no" --> R401B["401"]
+    JWT -- "yes" --> IDC["identity: user id, via clerk"]
 
-    HANDLER --> PROCESS["Process Request"]
+    BEARER -- "absent" --> KEY{"X-API-Key matches API_KEY?"}
+    KEY -- "no" --> R401C["401 Sign in required"]
+    KEY -- "yes" --> IDA["identity: admin, via api_key"]
 
-    PROCESS --> ANSWERGEN["LLM Answer Generated"]
+    IDT & IDC & IDA --> SCOPE["visible_owners()<br/>user: [shared, user id] · admin: all"]
+    SCOPE --> HANDLER["Handler<br/>search · documents · chats · ask"]
+    IDC --> TOKMGMT["/tokens — browser sessions only"]
 
-    ANSWERGEN --> PII["PII Redactor\n(redactor.py)\n─────────────────────────\nRegex patterns scrub:\n• Email addresses\n• Phone numbers\n• 12-digit national IDs\n• Credit card numbers"]
-
-    PII --> CLEAN["Clean Answer\n(PII replaced with [REDACTED])"]
-    CLEAN --> RESPONSE["HTTP Response to Client"]
-
-    subgraph AntiHallucination["Anti-Hallucination Layer"]
-        PROMPT1["Pass 1: Grounded prompt\n(strict: answer only from context)"]
-        PROMPT2["Pass 2: Verification prompt\n(faithfulness check vs retrieved chunks)"]
-        PROMPT1 --> LLM1["LLM Call #1"]
-        LLM1 --> PROMPT2 --> LLM2["LLM Call #2 (verify)"]
-    end
-
-    PROCESS --> AntiHallucination
-    AntiHallucination --> ANSWERGEN
-
-    subgraph AuditLog["Audit Logging"]
-        LOG["chat_logs.json\n─────────────────────\nquestion · answer\ncitations · chunk_ids\nlatency_ms · timestamp"]
-    end
-
-    PROCESS --> AuditLog
+    HANDLER --> GUARD["Grounded prompt + verification pass"]
+    GUARD --> PII["PII redaction<br/>(streaming-safe boundary)"]
+    PII --> LOG["Audit log with user id"]
+    PII --> RESP["Response / stream"]
 ```
 
 ---
@@ -353,35 +284,27 @@ graph TD
 
 ```mermaid
 sequenceDiagram
-    actor User
-    participant FE as Next.js Frontend
-    participant API as FastAPI /reindex
-    participant VEC as ChromaDB
-    participant FS as chunks.json
-    participant ING as ingest_from_path()
+    actor Caller
+    participant API as POST /reindex
+    participant ING as ingest.py
+    participant STORE as chunks.json + ChromaDB
 
-    User->>FE: Click "Re-index"
-    FE->>API: POST /reindex + X-API-Key
-
-    API->>VEC: Get all existing IDs
-    VEC-->>API: existing_ids[]
-    API->>VEC: Delete all IDs (clear collection)
-    VEC-->>API: ✅ Cleared
-
-    API->>FS: Overwrite chunks.json with []
-    FS-->>API: ✅ Cleared
-
-    loop For each file in data/raw/ + data/uploads/
-        API->>API: Filter by allowed extensions (.txt/.pdf/.docx/.csv/.json/.md)
-        API->>ING: ingest_from_path(file_path)
-        ING->>ING: Extract → Clean → Chunk → Attach metadata
-        ING->>VEC: index_chunks (embed + upsert)
-        ING->>FS: Append chunks to chunks.json
-        ING-->>API: chunk_count
+    alt Signed-in user (Rebuild index button)
+        Caller->>API: Bearer token
+        API->>STORE: clear_owner_chunks(user id)
+        loop files in data/uploads/users/{id}/
+            API->>ING: ingest_from_path(file, owner=user id)
+            ING->>STORE: chunks + vectors
+        end
+    else Admin (scripts/reindex.ps1)
+        Caller->>API: X-API-Key
+        API->>STORE: clear everything
+        loop data/raw → shared, data/uploads → unassigned, users/{id} → id
+            API->>ING: ingest_from_path(file, owner)
+            ING->>STORE: chunks + vectors
+        end
     end
-
-    API-->>FE: { message, files_indexed, chunks_indexed }
-    FE-->>User: Toast ✅ "Re-indexed N files successfully"
+    API-->>Caller: { files_indexed, chunks_indexed }
 ```
 
 ---
@@ -390,31 +313,13 @@ sequenceDiagram
 
 ```mermaid
 graph TD
-    subgraph Trigger["Trigger"]
-        CLI["python tools/eval_report.py\n─── OR ───\nGET /eval"]
-    end
-
-    subgraph Evaluator["core/evaluator.py"]
-        LOAD["Load chat_logs.json\n(all past Q&A sessions)"]
-        
-        subgraph Metrics["Compute 4 Metrics"]
-            M1["Recall@K\n% relevant chunks in top-K\n(retrieved_chunk_ids vs expected)"]
-            M2["Citation Coverage\nAvg distinct sources cited\nper answer"]
-            M3["Answer Grounding\nToken overlap between\nanswer text & retrieved chunks"]
-            M4["Avg Latency (ms)\nEnd-to-end response time\nper query"]
-        end
-
-        LOAD --> M1 & M2 & M3 & M4
-    end
-
-    subgraph Output["Output"]
-        API_RESP["JSON response\n{ recall_at_k, citation_coverage,\n  answer_grounding, avg_latency_ms }"]
-        CHART["eval_report.png\nexports/ directory\n(matplotlib bar chart)"]
-    end
-
-    Trigger --> Evaluator
-    M1 & M2 & M3 & M4 --> API_RESP
-    M1 & M2 & M3 & M4 --> CHART
+    TRIGGER["python tools/eval_report.py<br/>or GET /eval"] --> LOAD["Load logs/chat_logs.json"]
+    LOAD --> M1["Recall@K<br/>cited sources found in retrieved chunk ids"]
+    LOAD --> M2["Citation Coverage<br/>% answers with ≥ 1 source"]
+    LOAD --> M3["Answer Grounding<br/>answer words found in passages"]
+    LOAD --> M4["Avg Latency (ms)"]
+    M1 & M2 & M3 & M4 --> JSON["JSON metrics"]
+    M1 & M2 & M3 & M4 --> CHART["exports/eval_report.png"]
 ```
 
 ---
@@ -423,28 +328,145 @@ graph TD
 
 ```mermaid
 graph LR
-    subgraph Inputs["📥 Input Data"]
-        RAW["data/raw/\nPre-loaded documents"]
-        UPLOAD["data/uploads/\nUser-uploaded documents"]
+    subgraph Files["Documents"]
+        RAW["data/raw/<br/>shared samples (owner: shared)"]
+        USERS["data/uploads/users/{id}/<br/>owner: user id"]
+        LEGACY["data/uploads/*<br/>owner: unassigned"]
     end
 
-    subgraph Processing["⚙️ Processed State"]
-        CHUNKS["data/processed/chunks.json\n─────────────────────────\nArray of chunk objects:\n{ chunk_id, text, source, metadata }"]
+    subgraph Index["Index"]
+        CHUNKS["data/processed/chunks.json<br/>{ chunk_id, text, source, owner, metadata }"]
+        CHROMA["vector_db/ (ChromaDB)<br/>384-dim vectors · metadata: source, owner"]
     end
 
-    subgraph VectorDB["🔢 Vector Store"]
-        CHROMA["vector_db/ (ChromaDB)\n─────────────────────────\nPersistent collection:\nchunk embeddings + metadata\nModel: all-MiniLM-L6-v2\n384-dim vectors"]
+    subgraph UserData["Per-user data"]
+        CHATS["data/chats/{id}/{chat}.json"]
+        TOKENS["data/tokens.json<br/>{ id, user_id, name, hash, hint }"]
     end
 
-    subgraph Logs["📋 Logs & Exports"]
-        CHATLOG["logs/chat_logs.json\n─────────────────────────\nFull audit trail:\nquery · answer · citations\nchunk_ids · latency · timestamp"]
-        EXPORTS["exports/\n─────────────────────────\nresponse.docx\nresponse.xlsx\neval_report.png"]
+    subgraph Out["Logs &amp; exports"]
+        LOGS["logs/chat_logs.json"]
+        EXPORTS["exports/"]
     end
 
-    RAW & UPLOAD -- "extract → clean → chunk" --> CHUNKS
-    CHUNKS -- "embed + upsert" --> CHROMA
-    CHROMA -- "vector search (top-20)" --> QA["Query Time"]
-    CHUNKS -- "BM25 search (top-20)" --> QA
-    QA -- "append log" --> CHATLOG
-    QA -- "export on demand" --> EXPORTS
+    RAW & USERS & LEGACY -- "extract → clean → chunk" --> CHUNKS
+    CHUNKS -- "embed + add" --> CHROMA
+    LEGACY -. "tools/claim_uploads.py" .-> USERS
+    CHROMA & CHUNKS -- "owner-filtered search" --> QA["Query time"]
+    QA --> LOGS
+    QA --> CHATS
+    QA --> EXPORTS
+```
+
+---
+
+## 11. Document Preview & Source Highlighting
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant MSG as MessageList (sources)
+    participant V as DocumentViewer
+    participant API as FastAPI
+    participant HL as highlight.ts
+
+    User->>MSG: Click a source pill or passage
+    MSG->>V: open(file, passages from that file, focus)
+    V->>API: GET /documents/{name}/file (Bearer)
+    API-->>V: original file (owner-checked)
+
+    alt PDF
+        V->>API: POST /documents/{name}/locate { passages }
+        API-->>V: pages [2, 105, …] (pypdf, cached)
+        V-->>User: Browser PDF viewer opened at page N + passage panel
+    else DOCX · MD · JSON · CSV · TXT
+        V->>V: Render (docx-preview / markdown / table / code view)
+        V->>HL: highlightPassages(DOM, passages)
+        HL->>HL: Normalise to letters + digits, exact match or 40-char fragments
+        HL-->>V: highlight marks per passage
+        V-->>User: Highlights, and clicking a passage scrolls to it
+    end
+```
+
+---
+
+## 12. Chat History
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant APP as ChatApp
+    participant API as FastAPI /chats
+    participant FS as data/chats/{user}/
+
+    APP->>API: GET /chats (on sign-in)
+    API->>FS: list user's chats
+    API-->>APP: [{ id, title, updated_at, message_count, preview }]
+    APP->>API: GET /chats/{current id} (id kept in localStorage)
+    API-->>APP: messages
+
+    User->>APP: Ask a question
+    APP->>APP: Answer finishes
+    APP->>API: PUT /chats/{id} { title, messages }
+    API->>FS: write {id}.json
+    APP-->>User: Chat moves to top of Recent chats
+
+    User->>APP: Delete a chat (confirm)
+    APP->>API: DELETE /chats/{id}
+    API->>FS: remove file
+```
+
+---
+
+## 13. Voice Input
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant IN as ChatInput
+    participant REC as useVoiceRecorder
+    participant API as POST /transcribe
+    participant W as Groq whisper-large-v3-turbo
+
+    User->>IN: Click mic
+    IN->>REC: start()
+    REC->>REC: getUserMedia · MediaRecorder (webm/opus or mp4)<br/>AnalyserNode → live waveform · 2-minute limit
+    User->>IN: Click ✓ (or ✕ to cancel)
+    REC-->>IN: audio blob
+    IN->>API: multipart audio + Bearer token
+    API->>W: transcribe
+    W-->>API: text
+    API-->>IN: { text }
+    IN-->>User: Text placed in the input to review before sending
+```
+
+---
+
+## 14. MCP Integration & Access Tokens
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant APP as Connect AI tools (app)
+    participant API as FastAPI
+    participant TOOL as Claude Desktop / Cursor
+    participant MCP as mcp_server.py
+
+    User->>APP: Create token
+    APP->>API: POST /tokens (browser Clerk session only)
+    API->>API: aka_pat_ + 32 random bytes · store SHA-256 hash
+    API-->>APP: token (shown once) + launch command
+    User->>TOOL: Paste config (AKA_TOKEN, AKA_API_URL)
+
+    TOOL->>MCP: start over stdio
+    TOOL->>MCP: search_knowledge_base("leave policy")
+    MCP->>API: POST /search + Bearer aka_pat_…
+    API->>API: hash lookup → user id → owners [shared, user id]
+    API-->>MCP: passages + sources
+    MCP-->>TOOL: formatted passages
+    Note over TOOL,API: Also list_documents → GET /documents,<br/>read_document → GET /documents/{name}/text,<br/>ask_knowledge_base → POST /ask
+
+    User->>APP: Revoke token
+    APP->>API: DELETE /tokens/{id}
+    API-->>MCP: later calls → 401
 ```
