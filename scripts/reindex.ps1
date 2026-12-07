@@ -1,6 +1,18 @@
-# Triggers a full re-index of all documents via the API
+# Triggers a full re-index of all documents via the API.
+# Uses the admin API_KEY from server/.env, so every user's documents are rebuilt.
 
-$apiKey = "ai-knowledge-assistant-secret-2026"
+$envFile = Join-Path $PSScriptRoot "..\server\.env"
+$apiKey = $null
+if (Test-Path $envFile) {
+    $line = Get-Content $envFile | Where-Object { $_ -match '^\s*API_KEY\s*=' } | Select-Object -First 1
+    if ($line) { $apiKey = ($line -split '=', 2)[1].Trim().Trim('"') }
+}
+
+if (-not $apiKey) {
+    Write-Host "API_KEY not found in server/.env" -ForegroundColor Red
+    exit 1
+}
+
 $url = "http://localhost:8000/reindex"
 
 Write-Host "Triggering re-index..." -ForegroundColor Cyan

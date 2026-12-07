@@ -23,6 +23,7 @@ def index_chunks(chunks):
             metadatas=[
                 {
                     "source": chunk["source"],
+                    "owner": chunk["owner"],
                     "chunk_id": chunk["chunk_id"],
                     "content_type":
                         chunk["metadata"]["content_type"],

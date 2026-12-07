@@ -9,7 +9,9 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.12.2",
     "axios": "^1.16.1",
+    "docx-preview": "^0.4.1",
     "next": "16.2.6",
     "react": "19.2.4",
     "react-dom": "19.2.4",
