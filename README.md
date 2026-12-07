@@ -168,9 +168,12 @@ Both `.env` files are git-ignored.
 ### Option B — Makefile
 
 ```bash
-make run        # Start backend + frontend
-make reindex    # Rebuild the whole index
-make eval       # Run the evaluation report
+make install                      # Create the venv and install backend + frontend dependencies
+make run                          # Start backend + frontend
+make reindex                      # Rebuild the whole index
+make eval                         # Run the evaluation report
+make lint                         # Type-check and lint the frontend
+make claim EMAIL=you@example.com  # Assign pre-v2 uploads to an account
 ```
 
 > Requires `make` (on Windows use Git Bash or WSL), or use Option A.
@@ -189,6 +192,8 @@ Wait for `Application startup complete.` in the backend terminal (the models tak
 
 ### Option D — Docker
 
+Create both `.env` files first, then:
+
 ```bash
 make docker-build   # Build images (first time ~10 min)
 make docker-up      # Start containers in the background
@@ -196,7 +201,18 @@ make docker-logs    # Stream logs
 make docker-down    # Stop and remove containers
 ```
 
-> Next.js reads `NEXT_PUBLIC_*` variables at build time, so `client/.env` must exist before `docker-compose build`.
+Without `make`, pass the client env file so the public Clerk key reaches the frontend build:
+
+```bash
+docker compose --env-file client/.env build
+docker compose --env-file client/.env up -d
+```
+
+- Next.js compiles `NEXT_PUBLIC_*` values into the browser bundle, so they're passed as **build args**; `CLERK_SECRET_KEY` is only provided at runtime and never baked into the image.
+- The frontend image uses Next.js standalone output; the backend installs **CPU-only PyTorch** to keep the image small.
+- Documents, chats, tokens, logs and the vector store are mounted from `server/`, and the embedding models are cached in the `model-cache` volume.
+- The frontend waits for the backend's health check (the models load on first start).
+- The browser calls the API directly, so `NEXT_PUBLIC_API_URL` must be reachable from the user's machine (default `http://localhost:8000`).
 
 ---
 

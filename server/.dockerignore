@@ -4,11 +4,17 @@ __pycache__/
 *.pyo
 *.pyd
 .env
+.cache/
+
+# Runtime data: mounted as volumes in docker-compose, never baked into the image
 vector_db/
 data/uploads/
 data/processed/
+data/chats/
+data/tokens.json
 logs/
 exports/
+
 *.png
 *.docx
 *.xlsx
