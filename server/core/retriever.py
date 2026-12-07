@@ -67,14 +67,16 @@ def rrf_fusion(vector_results: list, bm25_results: list, k: int = 60) -> list:
     return [item["chunk"] for item in fused]
 
 
-def search_documents(query: str, top_k: int = 5) -> list:
+def search_documents(query: str, owners: list | None = None, top_k: int = 5) -> list:
+    """Hybrid search over the documents owned by `owners` (None searches everything)."""
     query = query.lower().strip()
 
     # ── Stage 1A: Vector search (bi-encoder) ──────────────
     query_embedding = generate_embedding(query)
     results = collection.query(
         query_embeddings=[query_embedding],
-        n_results=20
+        n_results=20,
+        where={"owner": {"$in": owners}} if owners else None
     )
 
     vector_results = []
@@ -94,6 +96,8 @@ def search_documents(query: str, top_k: int = 5) -> list:
 
     # ── Stage 1B: Keyword search (BM25) ───────────────────
     all_chunks   = load_chunks()
+    if owners:
+        all_chunks = [c for c in all_chunks if c.get("owner") in owners]
     bm25_results = bm25_search(query, all_chunks, top_k=20)
 
     # ── Stage 1C: RRF fusion ───────────────────────────────

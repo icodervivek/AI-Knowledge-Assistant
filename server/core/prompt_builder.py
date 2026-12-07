@@ -47,3 +47,27 @@ Instructions:
 - Do NOT add new information. Only verify and correct.
 
 Verified Answer:"""
+
+
+def build_rewrite_prompt(history: list, question: str) -> str:
+
+    conversation = "\n\n".join(
+        f"User: {turn['question']}\nAssistant: {turn['answer'][:600]}"
+        for turn in history
+    )
+
+    return f"""Rewrite the user's latest message as a standalone question that can be understood without the conversation, so it can be used to search documents.
+
+RULES:
+- Resolve pronouns and references ("it", "that", "what about X") using the conversation.
+- Keep the user's intent and wording where possible; do not answer the question.
+- If the latest message is already standalone, return it unchanged.
+- Output only the rewritten question, with no preamble or quotes.
+
+Conversation:
+{conversation}
+
+Latest message:
+{question}
+
+Standalone question:"""
