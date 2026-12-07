@@ -1,51 +1,127 @@
 @import "tailwindcss";
 
-*, *::before, *::after {
-  box-sizing: border-box;
+@theme {
+  /* Cool slate neutrals with an indigo → violet brand */
+  --color-canvas: #f8fafc;
+  --color-subtle: #f1f5f9;
+  --color-card: #ffffff;
+  --color-line: #e2e8f0;
+  --color-line-soft: #eef2f7;
+  --color-ink: #0f172a;
+  --color-ink-2: #475569;
+  --color-ink-3: #64748b;
+  --color-brand: #4f46e5;
+  --color-brand-2: #4338ca;
+  --color-brand-soft: #eef2ff;
+  --color-violet: #7c3aed;
+  --color-sky: #0ea5e9;
+  --color-amber: #d97706;
+  --color-amber-soft: #fef3c7;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fef2f2;
+
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-instrument-serif), Georgia, serif;
+
+  --animate-fade-up: fade-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-flow: flow 2.4s linear infinite;
+  --animate-blink: blink 1s steps(2, start) infinite;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes flow {
+    from { stroke-dashoffset: 24; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes blink {
+    to { visibility: hidden; }
+  }
 }
 
 html, body {
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  background: #f2ece0;
-  color: #1a1a18;
-  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-textarea::placeholder {
-  color: #b0ada5;
+::selection {
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
 }
 
-/* Scrollbars — warm, minimal */
-::-webkit-scrollbar {
-  width: 5px;
+/* In the base layer so utilities like focus-visible:outline-none can override it */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
 }
-::-webkit-scrollbar-track {
+
+/* Brand gradient for primary surfaces and accent text */
+@utility bg-brand-gradient {
+  background-image: linear-gradient(135deg, var(--color-brand) 0%, var(--color-violet) 100%);
+}
+@utility text-brand-gradient {
+  background-image: linear-gradient(120deg, var(--color-brand) 0%, var(--color-violet) 60%, var(--color-sky) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Scrollbars — minimal */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+/* Dot grid used on the landing page */
+.grain {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Word documents rendered by docx-preview: pages on a soft backdrop */
+.docx-viewer .docx-wrapper {
   background: transparent;
+  padding: 24px 12px;
 }
-::-webkit-scrollbar-thumb {
-  background: #d2ccbd;
-  border-radius: 6px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #b8b2a5;
-}
-
-textarea::-webkit-scrollbar {
-  width: 3px;
-}
-textarea::-webkit-scrollbar-thumb {
-  background: #d2ccbd;
+.docx-viewer .docx-wrapper > section.docx {
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.12);
   border-radius: 4px;
+  margin-bottom: 24px;
 }
 
-/* Toast overrides for light theme */
+/* Toast overrides */
 .Toastify__toast {
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 0.875rem;
   border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+  border: 1px solid var(--color-line);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+/* Passages from an answer, highlighted in the document viewer */
+mark.passage-mark {
+  background: rgba(250, 204, 21, 0.38);
+  color: inherit;
+  border-radius: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: background-color 0.2s, box-shadow 0.2s;
+}
+mark.passage-mark.active {
+  background: rgba(79, 70, 229, 0.2);
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.35);
 }
