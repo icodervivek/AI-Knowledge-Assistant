@@ -19,6 +19,7 @@
 ## 1. Overall System Architecture
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#6366F1", "primaryTextColor": "#1E1B4B", "lineColor": "#64748B", "secondaryColor": "#F0F9FF", "tertiaryColor": "#F8FAFC", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#FFFFFF", "actorBkg": "#EEF2FF", "actorBorder": "#6366F1", "actorTextColor": "#1E1B4B", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "labelBoxBkgColor": "#EEF2FF", "labelBoxBorderColor": "#6366F1", "labelTextColor": "#1E1B4B", "loopTextColor": "#4338CA", "noteBkgColor": "#FEF9C3", "noteBorderColor": "#EAB308", "noteTextColor": "#713F12", "activationBkgColor": "#E0E7FF", "activationBorderColor": "#6366F1", "taskBkgColor": "#A5B4FC", "taskBorderColor": "#4F46E5", "taskTextColor": "#1E1B4B", "doneTaskBkgColor": "#A5B4FC", "doneTaskBorderColor": "#4F46E5", "taskTextDarkColor": "#1E1B4B", "taskTextOutsideColor": "#1E293B", "sectionBkgColor": "#EEF2FF", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#EEF2FF", "gridColor": "#E2E8F0", "todayLineColor": "#DC2626"}}}%%
 graph TD
     subgraph Clients["Clients"]
         UI["Next.js 16 App<br/>port 3000<br/>Landing · Sign-in · Workspace"]
@@ -72,6 +73,20 @@ graph TD
     TOK --> TOKDB
     API -- "transcribe" --> GROQ
     EVAL --> LOGS
+
+    classDef client fill:#E0F2FE,stroke:#0284C7,stroke-width:1.5px,color:#0C4A6E
+    classDef api fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E1B4B
+    classDef core fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#2E1065
+    classDef store fill:#ECFDF5,stroke:#059669,stroke-width:1.5px,color:#064E3B
+    classDef ext fill:#FFFBEB,stroke:#D97706,stroke-width:1.5px,color:#78350F
+    classDef sec fill:#FEF2F2,stroke:#DC2626,stroke-width:1.5px,color:#7F1D1D
+    classDef ok fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#14532D
+    class UI,TOOLS,MCP client
+    class CLERK,GROQ,EMBED,RERANK ext
+    class AUTH sec
+    class API api
+    class RAG,RET,DOCS,LOC,CHATS,TOK,RED,EXP,EVAL core
+    class CHROMA,CHUNKS,FILES,CHATDB,TOKDB,LOGS store
 ```
 
 ---
@@ -79,14 +94,21 @@ graph TD
 ## 2. Document Ingestion Flow
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#6366F1", "primaryTextColor": "#1E1B4B", "lineColor": "#64748B", "secondaryColor": "#F0F9FF", "tertiaryColor": "#F8FAFC", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#FFFFFF", "actorBkg": "#EEF2FF", "actorBorder": "#6366F1", "actorTextColor": "#1E1B4B", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "labelBoxBkgColor": "#EEF2FF", "labelBoxBorderColor": "#6366F1", "labelTextColor": "#1E1B4B", "loopTextColor": "#4338CA", "noteBkgColor": "#FEF9C3", "noteBorderColor": "#EAB308", "noteTextColor": "#713F12", "activationBkgColor": "#E0E7FF", "activationBorderColor": "#6366F1", "taskBkgColor": "#A5B4FC", "taskBorderColor": "#4F46E5", "taskTextColor": "#1E1B4B", "doneTaskBkgColor": "#A5B4FC", "doneTaskBorderColor": "#4F46E5", "taskTextDarkColor": "#1E1B4B", "taskTextOutsideColor": "#1E293B", "sectionBkgColor": "#EEF2FF", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#EEF2FF", "gridColor": "#E2E8F0", "todayLineColor": "#DC2626"}}}%%
 sequenceDiagram
     actor User
-    participant FE as Next.js (Sidebar)
-    participant API as FastAPI /upload
-    participant ING as ingest.py
-    participant EXT as extractor + cleaner + chunker
-    participant FS as chunks.json
-    participant VEC as ChromaDB
+    box rgba(224,242,254,0.55) Client
+        participant FE as Next.js (Sidebar)
+    end
+    box rgba(238,242,255,0.75) Backend
+        participant API as FastAPI /upload
+        participant ING as ingest.py
+        participant EXT as extractor + cleaner + chunker
+    end
+    box rgba(236,253,245,0.75) Storage
+        participant FS as chunks.json
+        participant VEC as ChromaDB
+    end
 
     User->>FE: Drop files on the upload box
     loop each file
@@ -111,15 +133,24 @@ sequenceDiagram
 ## 3. Streaming RAG Query & Answer Flow
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#6366F1", "primaryTextColor": "#1E1B4B", "lineColor": "#64748B", "secondaryColor": "#F0F9FF", "tertiaryColor": "#F8FAFC", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#FFFFFF", "actorBkg": "#EEF2FF", "actorBorder": "#6366F1", "actorTextColor": "#1E1B4B", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "labelBoxBkgColor": "#EEF2FF", "labelBoxBorderColor": "#6366F1", "labelTextColor": "#1E1B4B", "loopTextColor": "#4338CA", "noteBkgColor": "#FEF9C3", "noteBorderColor": "#EAB308", "noteTextColor": "#713F12", "activationBkgColor": "#E0E7FF", "activationBorderColor": "#6366F1", "taskBkgColor": "#A5B4FC", "taskBorderColor": "#4F46E5", "taskTextColor": "#1E1B4B", "doneTaskBkgColor": "#A5B4FC", "doneTaskBorderColor": "#4F46E5", "taskTextDarkColor": "#1E1B4B", "taskTextOutsideColor": "#1E293B", "sectionBkgColor": "#EEF2FF", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#EEF2FF", "gridColor": "#E2E8F0", "todayLineColor": "#DC2626"}}}%%
 sequenceDiagram
     actor User
-    participant FE as Next.js (ChatApp)
-    participant API as POST /ask/stream
-    participant RAG as rag.answer_events()
-    participant RET as retriever.py
-    participant LLM as Groq gpt-oss-120b
-    participant RED as redactor.py
-    participant LOG as chat_logs.json
+    box rgba(224,242,254,0.55) Client
+        participant FE as Next.js (ChatApp)
+    end
+    box rgba(238,242,255,0.75) Backend
+        participant API as POST /ask/stream
+        participant RAG as rag.answer_events()
+        participant RET as retriever.py
+        participant RED as redactor.py
+    end
+    box rgba(255,251,235,0.85) External services
+        participant LLM as Groq gpt-oss-120b
+    end
+    box rgba(236,253,245,0.75) Storage
+        participant LOG as chat_logs.json
+    end
 
     User->>FE: Ask (typed or voice)
     FE->>API: { question, history: last 3 turns } + Bearer token
@@ -157,6 +188,7 @@ sequenceDiagram
 ## 4. Hybrid Retrieval Pipeline (4 Stages)
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#6366F1", "primaryTextColor": "#1E1B4B", "lineColor": "#64748B", "secondaryColor": "#F0F9FF", "tertiaryColor": "#F8FAFC", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#FFFFFF", "actorBkg": "#EEF2FF", "actorBorder": "#6366F1", "actorTextColor": "#1E1B4B", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "labelBoxBkgColor": "#EEF2FF", "labelBoxBorderColor": "#6366F1", "labelTextColor": "#1E1B4B", "loopTextColor": "#4338CA", "noteBkgColor": "#FEF9C3", "noteBorderColor": "#EAB308", "noteTextColor": "#713F12", "activationBkgColor": "#E0E7FF", "activationBorderColor": "#6366F1", "taskBkgColor": "#A5B4FC", "taskBorderColor": "#4F46E5", "taskTextColor": "#1E1B4B", "doneTaskBkgColor": "#A5B4FC", "doneTaskBorderColor": "#4F46E5", "taskTextDarkColor": "#1E1B4B", "taskTextOutsideColor": "#1E293B", "sectionBkgColor": "#EEF2FF", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#EEF2FF", "gridColor": "#E2E8F0", "todayLineColor": "#DC2626"}}}%%
 graph TD
     Q["Standalone question<br/>+ caller's owners [shared, user id]"]
 
@@ -181,6 +213,19 @@ graph TD
     VF --> RRF
     BM --> RRF
     RRF -- "≤ 20 candidates" --> CE
+
+    classDef client fill:#E0F2FE,stroke:#0284C7,stroke-width:1.5px,color:#0C4A6E
+    classDef api fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E1B4B
+    classDef core fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#2E1065
+    classDef store fill:#ECFDF5,stroke:#059669,stroke-width:1.5px,color:#064E3B
+    classDef ext fill:#FFFBEB,stroke:#D97706,stroke-width:1.5px,color:#78350F
+    classDef sec fill:#FEF2F2,stroke:#DC2626,stroke-width:1.5px,color:#7F1D1D
+    classDef ok fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#14532D
+    class Q api
+    class EMB,VF,BM,RRF core
+    class VQ,LOAD store
+    class CE ext
+    class TOP ok
 ```
 
 ---
@@ -188,6 +233,7 @@ graph TD
 ## 5. Frontend Component Architecture
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#6366F1", "primaryTextColor": "#1E1B4B", "lineColor": "#64748B", "secondaryColor": "#F0F9FF", "tertiaryColor": "#F8FAFC", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#FFFFFF", "actorBkg": "#EEF2FF", "actorBorder": "#6366F1", "actorTextColor": "#1E1B4B", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "labelBoxBkgColor": "#EEF2FF", "labelBoxBorderColor": "#6366F1", "labelTextColor": "#1E1B4B", "loopTextColor": "#4338CA", "noteBkgColor": "#FEF9C3", "noteBorderColor": "#EAB308", "noteTextColor": "#713F12", "activationBkgColor": "#E0E7FF", "activationBorderColor": "#6366F1", "taskBkgColor": "#A5B4FC", "taskBorderColor": "#4F46E5", "taskTextColor": "#1E1B4B", "doneTaskBkgColor": "#A5B4FC", "doneTaskBorderColor": "#4F46E5", "taskTextDarkColor": "#1E1B4B", "taskTextOutsideColor": "#1E293B", "sectionBkgColor": "#EEF2FF", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#EEF2FF", "gridColor": "#E2E8F0", "todayLineColor": "#DC2626"}}}%%
 graph TD
     subgraph App["client/app"]
         LAYOUT["layout.tsx<br/>ClerkProvider · fonts"]
@@ -226,6 +272,18 @@ graph TD
     INPUT --> VOICE
     VIEWER --> HL
     Workspace -.-> API
+
+    classDef client fill:#E0F2FE,stroke:#0284C7,stroke-width:1.5px,color:#0C4A6E
+    classDef api fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E1B4B
+    classDef core fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#2E1065
+    classDef store fill:#ECFDF5,stroke:#059669,stroke-width:1.5px,color:#064E3B
+    classDef ext fill:#FFFBEB,stroke:#D97706,stroke-width:1.5px,color:#78350F
+    classDef sec fill:#FEF2F2,stroke:#DC2626,stroke-width:1.5px,color:#7F1D1D
+    classDef ok fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#14532D
+    class LAYOUT,PROXY,LANDING,AUTHP,CHATPAGE client
+    class SIDEBAR,HEADER,MSGS,INPUT,VIEWER api
+    class UPLOAD,CHATLIST,DOCLIST,ACCOUNT,CONNECT core
+    class API,HL,VOICE ext
 ```
 
 ---
@@ -233,11 +291,16 @@ graph TD
 ## 6. Export Flow
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#6366F1", "primaryTextColor": "#1E1B4B", "lineColor": "#64748B", "secondaryColor": "#F0F9FF", "tertiaryColor": "#F8FAFC", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#FFFFFF", "actorBkg": "#EEF2FF", "actorBorder": "#6366F1", "actorTextColor": "#1E1B4B", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "labelBoxBkgColor": "#EEF2FF", "labelBoxBorderColor": "#6366F1", "labelTextColor": "#1E1B4B", "loopTextColor": "#4338CA", "noteBkgColor": "#FEF9C3", "noteBorderColor": "#EAB308", "noteTextColor": "#713F12", "activationBkgColor": "#E0E7FF", "activationBorderColor": "#6366F1", "taskBkgColor": "#A5B4FC", "taskBorderColor": "#4F46E5", "taskTextColor": "#1E1B4B", "doneTaskBkgColor": "#A5B4FC", "doneTaskBorderColor": "#4F46E5", "taskTextDarkColor": "#1E1B4B", "taskTextOutsideColor": "#1E293B", "sectionBkgColor": "#EEF2FF", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#EEF2FF", "gridColor": "#E2E8F0", "todayLineColor": "#DC2626"}}}%%
 sequenceDiagram
     actor User
-    participant FE as Next.js (Sidebar)
-    participant API as FastAPI
-    participant EXP as export_docx.py / export_excel.py
+    box rgba(224,242,254,0.55) Client
+        participant FE as Next.js (Sidebar)
+    end
+    box rgba(238,242,255,0.75) Backend
+        participant API as FastAPI
+        participant EXP as export_docx.py / export_excel.py
+    end
 
     User->>FE: Click "Word" or "Excel"
     FE->>FE: Take finished messages (question, answer, citations)
@@ -253,6 +316,7 @@ sequenceDiagram
 ## 7. Security Architecture
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#6366F1", "primaryTextColor": "#1E1B4B", "lineColor": "#64748B", "secondaryColor": "#F0F9FF", "tertiaryColor": "#F8FAFC", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#FFFFFF", "actorBkg": "#EEF2FF", "actorBorder": "#6366F1", "actorTextColor": "#1E1B4B", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "labelBoxBkgColor": "#EEF2FF", "labelBoxBorderColor": "#6366F1", "labelTextColor": "#1E1B4B", "loopTextColor": "#4338CA", "noteBkgColor": "#FEF9C3", "noteBorderColor": "#EAB308", "noteTextColor": "#713F12", "activationBkgColor": "#E0E7FF", "activationBorderColor": "#6366F1", "taskBkgColor": "#A5B4FC", "taskBorderColor": "#4F46E5", "taskTextColor": "#1E1B4B", "doneTaskBkgColor": "#A5B4FC", "doneTaskBorderColor": "#4F46E5", "taskTextDarkColor": "#1E1B4B", "taskTextOutsideColor": "#1E293B", "sectionBkgColor": "#EEF2FF", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#EEF2FF", "gridColor": "#E2E8F0", "todayLineColor": "#DC2626"}}}%%
 graph TD
     REQ["Incoming request"] --> BEARER{"Authorization: Bearer?"}
 
@@ -276,6 +340,20 @@ graph TD
     GUARD --> PII["PII redaction<br/>(streaming-safe boundary)"]
     PII --> LOG["Audit log with user id"]
     PII --> RESP["Response / stream"]
+
+    classDef client fill:#E0F2FE,stroke:#0284C7,stroke-width:1.5px,color:#0C4A6E
+    classDef api fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E1B4B
+    classDef core fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#2E1065
+    classDef store fill:#ECFDF5,stroke:#059669,stroke-width:1.5px,color:#064E3B
+    classDef ext fill:#FFFBEB,stroke:#D97706,stroke-width:1.5px,color:#78350F
+    classDef sec fill:#FEF2F2,stroke:#DC2626,stroke-width:1.5px,color:#7F1D1D
+    classDef ok fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#14532D
+    class REQ client
+    class BEARER,PAT,JWT,KEY,HANDLER api
+    class R401A,R401B,R401C,TOKMGMT sec
+    class IDT,IDC,IDA,RESP ok
+    class SCOPE,GUARD,PII core
+    class LOG store
 ```
 
 ---
@@ -283,11 +361,16 @@ graph TD
 ## 8. Re-index Flow
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#6366F1", "primaryTextColor": "#1E1B4B", "lineColor": "#64748B", "secondaryColor": "#F0F9FF", "tertiaryColor": "#F8FAFC", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#FFFFFF", "actorBkg": "#EEF2FF", "actorBorder": "#6366F1", "actorTextColor": "#1E1B4B", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "labelBoxBkgColor": "#EEF2FF", "labelBoxBorderColor": "#6366F1", "labelTextColor": "#1E1B4B", "loopTextColor": "#4338CA", "noteBkgColor": "#FEF9C3", "noteBorderColor": "#EAB308", "noteTextColor": "#713F12", "activationBkgColor": "#E0E7FF", "activationBorderColor": "#6366F1", "taskBkgColor": "#A5B4FC", "taskBorderColor": "#4F46E5", "taskTextColor": "#1E1B4B", "doneTaskBkgColor": "#A5B4FC", "doneTaskBorderColor": "#4F46E5", "taskTextDarkColor": "#1E1B4B", "taskTextOutsideColor": "#1E293B", "sectionBkgColor": "#EEF2FF", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#EEF2FF", "gridColor": "#E2E8F0", "todayLineColor": "#DC2626"}}}%%
 sequenceDiagram
     actor Caller
-    participant API as POST /reindex
-    participant ING as ingest.py
-    participant STORE as chunks.json + ChromaDB
+    box rgba(238,242,255,0.75) Backend
+        participant API as POST /reindex
+        participant ING as ingest.py
+    end
+    box rgba(236,253,245,0.75) Storage
+        participant STORE as chunks.json + ChromaDB
+    end
 
     alt Signed-in user (Rebuild index button)
         Caller->>API: Bearer token
@@ -312,6 +395,7 @@ sequenceDiagram
 ## 9. Evaluation Pipeline
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#6366F1", "primaryTextColor": "#1E1B4B", "lineColor": "#64748B", "secondaryColor": "#F0F9FF", "tertiaryColor": "#F8FAFC", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#FFFFFF", "actorBkg": "#EEF2FF", "actorBorder": "#6366F1", "actorTextColor": "#1E1B4B", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "labelBoxBkgColor": "#EEF2FF", "labelBoxBorderColor": "#6366F1", "labelTextColor": "#1E1B4B", "loopTextColor": "#4338CA", "noteBkgColor": "#FEF9C3", "noteBorderColor": "#EAB308", "noteTextColor": "#713F12", "activationBkgColor": "#E0E7FF", "activationBorderColor": "#6366F1", "taskBkgColor": "#A5B4FC", "taskBorderColor": "#4F46E5", "taskTextColor": "#1E1B4B", "doneTaskBkgColor": "#A5B4FC", "doneTaskBorderColor": "#4F46E5", "taskTextDarkColor": "#1E1B4B", "taskTextOutsideColor": "#1E293B", "sectionBkgColor": "#EEF2FF", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#EEF2FF", "gridColor": "#E2E8F0", "todayLineColor": "#DC2626"}}}%%
 graph TD
     TRIGGER["python tools/eval_report.py<br/>or GET /eval"] --> LOAD["Load logs/chat_logs.json"]
     LOAD --> M1["Recall@K<br/>cited sources found in retrieved chunk ids"]
@@ -320,6 +404,18 @@ graph TD
     LOAD --> M4["Avg Latency (ms)"]
     M1 & M2 & M3 & M4 --> JSON["JSON metrics"]
     M1 & M2 & M3 & M4 --> CHART["exports/eval_report.png"]
+
+    classDef client fill:#E0F2FE,stroke:#0284C7,stroke-width:1.5px,color:#0C4A6E
+    classDef api fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E1B4B
+    classDef core fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#2E1065
+    classDef store fill:#ECFDF5,stroke:#059669,stroke-width:1.5px,color:#064E3B
+    classDef ext fill:#FFFBEB,stroke:#D97706,stroke-width:1.5px,color:#78350F
+    classDef sec fill:#FEF2F2,stroke:#DC2626,stroke-width:1.5px,color:#7F1D1D
+    classDef ok fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#14532D
+    class TRIGGER client
+    class LOAD store
+    class M1,M2,M3,M4 core
+    class JSON,CHART ok
 ```
 
 ---
@@ -327,6 +423,7 @@ graph TD
 ## 10. Data & Storage Layer
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#6366F1", "primaryTextColor": "#1E1B4B", "lineColor": "#64748B", "secondaryColor": "#F0F9FF", "tertiaryColor": "#F8FAFC", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#FFFFFF", "actorBkg": "#EEF2FF", "actorBorder": "#6366F1", "actorTextColor": "#1E1B4B", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "labelBoxBkgColor": "#EEF2FF", "labelBoxBorderColor": "#6366F1", "labelTextColor": "#1E1B4B", "loopTextColor": "#4338CA", "noteBkgColor": "#FEF9C3", "noteBorderColor": "#EAB308", "noteTextColor": "#713F12", "activationBkgColor": "#E0E7FF", "activationBorderColor": "#6366F1", "taskBkgColor": "#A5B4FC", "taskBorderColor": "#4F46E5", "taskTextColor": "#1E1B4B", "doneTaskBkgColor": "#A5B4FC", "doneTaskBorderColor": "#4F46E5", "taskTextDarkColor": "#1E1B4B", "taskTextOutsideColor": "#1E293B", "sectionBkgColor": "#EEF2FF", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#EEF2FF", "gridColor": "#E2E8F0", "todayLineColor": "#DC2626"}}}%%
 graph LR
     subgraph Files["Documents"]
         RAW["data/raw/<br/>shared samples (owner: shared)"]
@@ -356,6 +453,19 @@ graph LR
     QA --> LOGS
     QA --> CHATS
     QA --> EXPORTS
+
+    classDef client fill:#E0F2FE,stroke:#0284C7,stroke-width:1.5px,color:#0C4A6E
+    classDef api fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E1B4B
+    classDef core fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#2E1065
+    classDef store fill:#ECFDF5,stroke:#059669,stroke-width:1.5px,color:#064E3B
+    classDef ext fill:#FFFBEB,stroke:#D97706,stroke-width:1.5px,color:#78350F
+    classDef sec fill:#FEF2F2,stroke:#DC2626,stroke-width:1.5px,color:#7F1D1D
+    classDef ok fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#14532D
+    class RAW,USERS,LEGACY store
+    class CHUNKS,CHROMA api
+    class CHATS,TOKENS core
+    class LOGS,EXPORTS ext
+    class QA ok
 ```
 
 ---
@@ -363,12 +473,17 @@ graph LR
 ## 11. Document Preview & Source Highlighting
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#6366F1", "primaryTextColor": "#1E1B4B", "lineColor": "#64748B", "secondaryColor": "#F0F9FF", "tertiaryColor": "#F8FAFC", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#FFFFFF", "actorBkg": "#EEF2FF", "actorBorder": "#6366F1", "actorTextColor": "#1E1B4B", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "labelBoxBkgColor": "#EEF2FF", "labelBoxBorderColor": "#6366F1", "labelTextColor": "#1E1B4B", "loopTextColor": "#4338CA", "noteBkgColor": "#FEF9C3", "noteBorderColor": "#EAB308", "noteTextColor": "#713F12", "activationBkgColor": "#E0E7FF", "activationBorderColor": "#6366F1", "taskBkgColor": "#A5B4FC", "taskBorderColor": "#4F46E5", "taskTextColor": "#1E1B4B", "doneTaskBkgColor": "#A5B4FC", "doneTaskBorderColor": "#4F46E5", "taskTextDarkColor": "#1E1B4B", "taskTextOutsideColor": "#1E293B", "sectionBkgColor": "#EEF2FF", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#EEF2FF", "gridColor": "#E2E8F0", "todayLineColor": "#DC2626"}}}%%
 sequenceDiagram
     actor User
-    participant MSG as MessageList (sources)
-    participant V as DocumentViewer
-    participant API as FastAPI
-    participant HL as highlight.ts
+    box rgba(224,242,254,0.55) Client
+        participant MSG as MessageList (sources)
+        participant V as DocumentViewer
+        participant HL as highlight.ts
+    end
+    box rgba(238,242,255,0.75) Backend
+        participant API as FastAPI
+    end
 
     User->>MSG: Click a source pill or passage
     MSG->>V: open(file, passages from that file, focus)
@@ -393,11 +508,18 @@ sequenceDiagram
 ## 12. Chat History
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#6366F1", "primaryTextColor": "#1E1B4B", "lineColor": "#64748B", "secondaryColor": "#F0F9FF", "tertiaryColor": "#F8FAFC", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#FFFFFF", "actorBkg": "#EEF2FF", "actorBorder": "#6366F1", "actorTextColor": "#1E1B4B", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "labelBoxBkgColor": "#EEF2FF", "labelBoxBorderColor": "#6366F1", "labelTextColor": "#1E1B4B", "loopTextColor": "#4338CA", "noteBkgColor": "#FEF9C3", "noteBorderColor": "#EAB308", "noteTextColor": "#713F12", "activationBkgColor": "#E0E7FF", "activationBorderColor": "#6366F1", "taskBkgColor": "#A5B4FC", "taskBorderColor": "#4F46E5", "taskTextColor": "#1E1B4B", "doneTaskBkgColor": "#A5B4FC", "doneTaskBorderColor": "#4F46E5", "taskTextDarkColor": "#1E1B4B", "taskTextOutsideColor": "#1E293B", "sectionBkgColor": "#EEF2FF", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#EEF2FF", "gridColor": "#E2E8F0", "todayLineColor": "#DC2626"}}}%%
 sequenceDiagram
     actor User
-    participant APP as ChatApp
-    participant API as FastAPI /chats
-    participant FS as data/chats/{user}/
+    box rgba(224,242,254,0.55) Client
+        participant APP as ChatApp
+    end
+    box rgba(238,242,255,0.75) Backend
+        participant API as FastAPI /chats
+    end
+    box rgba(236,253,245,0.75) Storage
+        participant FS as data/chats/{user}/
+    end
 
     APP->>API: GET /chats (on sign-in)
     API->>FS: list user's chats
@@ -421,12 +543,19 @@ sequenceDiagram
 ## 13. Voice Input
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#6366F1", "primaryTextColor": "#1E1B4B", "lineColor": "#64748B", "secondaryColor": "#F0F9FF", "tertiaryColor": "#F8FAFC", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#FFFFFF", "actorBkg": "#EEF2FF", "actorBorder": "#6366F1", "actorTextColor": "#1E1B4B", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "labelBoxBkgColor": "#EEF2FF", "labelBoxBorderColor": "#6366F1", "labelTextColor": "#1E1B4B", "loopTextColor": "#4338CA", "noteBkgColor": "#FEF9C3", "noteBorderColor": "#EAB308", "noteTextColor": "#713F12", "activationBkgColor": "#E0E7FF", "activationBorderColor": "#6366F1", "taskBkgColor": "#A5B4FC", "taskBorderColor": "#4F46E5", "taskTextColor": "#1E1B4B", "doneTaskBkgColor": "#A5B4FC", "doneTaskBorderColor": "#4F46E5", "taskTextDarkColor": "#1E1B4B", "taskTextOutsideColor": "#1E293B", "sectionBkgColor": "#EEF2FF", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#EEF2FF", "gridColor": "#E2E8F0", "todayLineColor": "#DC2626"}}}%%
 sequenceDiagram
     actor User
-    participant IN as ChatInput
-    participant REC as useVoiceRecorder
-    participant API as POST /transcribe
-    participant W as Groq whisper-large-v3-turbo
+    box rgba(224,242,254,0.55) Client
+        participant IN as ChatInput
+        participant REC as useVoiceRecorder
+    end
+    box rgba(238,242,255,0.75) Backend
+        participant API as POST /transcribe
+    end
+    box rgba(255,251,235,0.85) External services
+        participant W as Groq whisper-large-v3-turbo
+    end
 
     User->>IN: Click mic
     IN->>REC: start()
@@ -445,12 +574,19 @@ sequenceDiagram
 ## 14. MCP Integration & Access Tokens
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryColor": "#EEF2FF", "primaryBorderColor": "#6366F1", "primaryTextColor": "#1E1B4B", "lineColor": "#64748B", "secondaryColor": "#F0F9FF", "tertiaryColor": "#F8FAFC", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "edgeLabelBackground": "#FFFFFF", "actorBkg": "#EEF2FF", "actorBorder": "#6366F1", "actorTextColor": "#1E1B4B", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "labelBoxBkgColor": "#EEF2FF", "labelBoxBorderColor": "#6366F1", "labelTextColor": "#1E1B4B", "loopTextColor": "#4338CA", "noteBkgColor": "#FEF9C3", "noteBorderColor": "#EAB308", "noteTextColor": "#713F12", "activationBkgColor": "#E0E7FF", "activationBorderColor": "#6366F1", "taskBkgColor": "#A5B4FC", "taskBorderColor": "#4F46E5", "taskTextColor": "#1E1B4B", "doneTaskBkgColor": "#A5B4FC", "doneTaskBorderColor": "#4F46E5", "taskTextDarkColor": "#1E1B4B", "taskTextOutsideColor": "#1E293B", "sectionBkgColor": "#EEF2FF", "altSectionBkgColor": "#FFFFFF", "sectionBkgColor2": "#EEF2FF", "gridColor": "#E2E8F0", "todayLineColor": "#DC2626"}}}%%
 sequenceDiagram
     actor User
-    participant APP as Connect AI tools (app)
-    participant API as FastAPI
-    participant TOOL as Claude Desktop / Cursor
-    participant MCP as mcp_server.py
+    box rgba(224,242,254,0.55) Client
+        participant APP as Connect AI tools (app)
+    end
+    box rgba(238,242,255,0.75) Backend
+        participant API as FastAPI
+    end
+    box rgba(254,243,199,0.6) AI tools
+        participant TOOL as Claude Desktop / Cursor
+        participant MCP as mcp_server.py
+    end
 
     User->>APP: Create token
     APP->>API: POST /tokens (browser Clerk session only)

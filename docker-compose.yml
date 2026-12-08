@@ -1,4 +1,6 @@
-version: "3.9"
+# Build with the client env file so the public Clerk key is available as a build arg:
+#   docker compose --env-file client/.env build      (or: make docker-build)
+#   docker compose --env-file client/.env up -d      (or: make docker-up)
 
 services:
 
@@ -12,26 +14,32 @@ services:
     env_file:
       - ./server/.env
     volumes:
+      # Documents, per-user uploads, chats and token hashes
       - ./server/data:/app/data
       - ./server/logs:/app/logs
       - ./server/exports:/app/exports
       - ./server/vector_db:/app/vector_db
+      # Embedding / reranker models, so they're only downloaded once
+      - model-cache:/app/.cache/huggingface
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/docs"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
 
   frontend:
     build:
       context: ./client
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:?Run with --env-file client/.env so the Clerk publishable key is set}
+        # The browser calls the API directly, so this must be reachable from the user's machine
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     container_name: ai-knowledge-frontend
     ports:
       - "3000:3000"
     env_file:
       - ./client/.env
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  model-cache:
