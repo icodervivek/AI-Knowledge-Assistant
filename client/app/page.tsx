@@ -300,7 +300,7 @@ function Pipeline() {
 
         <ol className="relative grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {PIPELINE.map((step, i) => (
-            <li key={step.n} className="relative">
+            <li key={step.n} className="relative flex flex-col">
               <span
                 className={`relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl border font-mono text-sm lg:mx-auto ${
                   i === PIPELINE.length - 1
@@ -310,7 +310,7 @@ function Pipeline() {
               >
                 {step.n}
               </span>
-              <div className="mt-4 rounded-2xl border border-line bg-card p-5 lg:min-h-[176px]">
+              <div className="mt-4 flex-1 rounded-2xl border border-line bg-card p-5">
                 <h3 className="font-semibold tracking-tight">{step.title}</h3>
                 <p className="mt-2 text-sm leading-6 text-ink-2">{step.body}</p>
               </div>
